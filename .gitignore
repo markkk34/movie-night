@@ -5,3 +5,5 @@ node_modules
 CLAUDE.local.md
 dist
 .env*
+docs/pr
+docs/overview
