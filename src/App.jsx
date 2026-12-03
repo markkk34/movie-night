@@ -5,7 +5,7 @@ import {
   orderBy, query, serverTimestamp, setDoc, updateDoc,
 } from "firebase/firestore";
 import { auth, db, provider } from "./firebase";
-import { posterUrl, searchTmdb } from "./tmdb";
+import { posterUrl, searchTmdb, tvSeasons } from "./tmdb";
 
 const STATUSES = [["want", "Хотим посмотреть"], ["watching", "Смотрим"], ["done", "Посмотрели"]];
 
@@ -311,6 +311,89 @@ function Score({ label, field, it, me, partner, users, onUpdate }) {
   );
 }
 
+const ROW = 36; // высота строки барабана, px (должна совпадать с --row в styles.css)
+
+// Барабан: прокрутка с привязкой к значениям. Значение фиксируется, когда прокрутка остановилась.
+function Drum({ label, values, value, onChange }) {
+  const ref = useRef(null);
+  const timer = useRef(0);
+  const mounted = useRef(false);
+  const index = Math.max(0, values.indexOf(value));
+
+  useEffect(() => {
+    const el = ref.current, top = index * ROW;
+    if (Math.abs(el.scrollTop - top) > 1) el.scrollTo({ top, behavior: mounted.current ? "smooth" : "auto" });
+    mounted.current = true;
+  }, [index, values.length]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const settle = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const i = Math.min(values.length - 1, Math.max(0, Math.round(ref.current.scrollTop / ROW)));
+      if (values[i] !== value) onChange(values[i]);
+    }, 140);
+  };
+  const key = (e) => {
+    const d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const v = values[Math.min(values.length - 1, Math.max(0, index + d))];
+    if (v !== value) onChange(v);
+  };
+
+  return (
+    <div className="drum">
+      <span className="drum-label">{label}</span>
+      <div className="drum-wrap">
+        <div className="drum-view" ref={ref} tabIndex={0} role="spinbutton" aria-label={label}
+          aria-valuenow={value} aria-valuemin={values[0]} aria-valuemax={values[values.length - 1]}
+          onScroll={settle} onKeyDown={key}>
+          {values.map((v) => <div key={v} className={v === value ? "on" : ""} onClick={() => onChange(v)}>{v}</div>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Прогресс сериала: один на двоих, менять может каждый. Число серий берём из TMDB.
+function Progress({ it, onUpdate }) {
+  const [seasons, setSeasons] = useState(it.seasons || null);
+  useEffect(() => {
+    if (!it.tmdbId) return;
+    const ctrl = new AbortController();
+    tvSeasons(it.tmdbId, ctrl.signal).then((r) => {
+      if (!r.length) return;
+      setSeasons(r);
+      if (JSON.stringify(r) !== JSON.stringify(it.seasons)) onUpdate({ seasons: r });
+    }).catch(() => {});
+    return () => ctrl.abort();
+  }, [it.tmdbId]);
+
+  const cur = it.progress || { s: 1, e: 0 };
+  const seasonCount = seasons ? seasons.length : Math.max(20, cur.s);
+  const epCount = seasons?.[cur.s - 1] ?? Math.max(50, cur.e);
+  const sValues = Array.from({ length: seasonCount }, (_, i) => i + 1);
+  const eValues = Array.from({ length: epCount + 1 }, (_, i) => i);
+  const left = seasons ? epCount - cur.e + seasons.slice(cur.s).reduce((a, b) => a + b, 0) : null;
+
+  const next = () => {
+    if (cur.e < epCount) onUpdate({ progress: { s: cur.s, e: cur.e + 1 } });
+    else if (cur.s < seasonCount) onUpdate({ progress: { s: cur.s + 1, e: 1 } });
+  };
+
+  return (
+    <div className="progress">
+      <Drum label="S" values={sValues} value={cur.s} onChange={(s) => s !== cur.s && onUpdate({ progress: { s, e: 0 } })} />
+      <Drum label="E" values={eValues} value={cur.e} onChange={(e) => e !== cur.e && onUpdate({ progress: { s: cur.s, e } })} />
+      <div className="progress-side">
+        <button onClick={next} disabled={left === 0}>+1 серия</button>
+        {left !== null && <span className="muted small">{left > 0 ? `Осталось серий: ${left}` : "Все серии просмотрены"}</span>}
+      </div>
+    </div>
+  );
+}
+
 function Item({ it, me, partner, users, onUpdate, onDelete }) {
   const status = it.status || "want";
   const wantMine = !!it.wants?.[me], wantTheirs = !!it.wants?.[partner];
@@ -342,6 +425,7 @@ function Item({ it, me, partner, users, onUpdate, onDelete }) {
           {STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
+      {it.type === "series" && status === "watching" && <Progress it={it} onUpdate={onUpdate} />}
       <Score label="Ожидание" field="expect" {...sc} />
       {status === "done" && <Score label="Впечатление" field="rating" {...sc} />}
       <button className="link danger" onClick={() => confirm(`Удалить «${it.title}»?`) && onDelete()}>Удалить</button>

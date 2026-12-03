@@ -22,6 +22,7 @@
 ## Модель данных (Firestore)
 - `users/{uid}`: `{ name }`
 - `items/{id}`: `title`, `originalTitle`, `type` ("movie" | "series"), `year`, `poster`, `overview`, `tmdbId`, `tags[]`, `note`, `status` ("want" | "watching" | "done"), `addedBy` (uid), `createdAt`, и карты по uid: `wants`, `expect`, `rating`.
+  Для сериалов: `progress` (`{ s, e }`, сезон и последняя просмотренная серия, один на двоих) и `seasons` (массив: число серий в каждом сезоне, кэш из TMDB, обновляется при показе карточки).
 
 ## Правила работы
 - Firestore не принимает `undefined`: вместо него пустая строка или поле не добавляется.

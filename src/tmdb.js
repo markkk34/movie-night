@@ -24,3 +24,14 @@ export async function searchTmdb(q, signal) {
 }
 
 export const posterUrl = (path, size = "w154") => `https://image.tmdb.org/t/p/${size}${path}`;
+
+// Сезоны сериала: массив с числом серий в каждом (спецвыпуски, сезон 0, пропускаем)
+export async function tvSeasons(id, signal) {
+  const r = await fetch(`https://api.themoviedb.org/3/tv/${id}?api_key=${TMDB_KEY}&language=ru-RU`, { signal });
+  if (!r.ok) throw new Error("tmdb " + r.status);
+  const data = await r.json();
+  return (data.seasons || [])
+    .filter((x) => x.season_number > 0 && x.episode_count > 0)
+    .sort((a, b) => a.season_number - b.season_number)
+    .map((x) => x.episode_count);
+}
