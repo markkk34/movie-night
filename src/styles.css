@@ -70,3 +70,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @keyframes reel { from { transform: translateY(-35%); opacity: .2; } to { transform: none; opacity: 1; } }
 @keyframes land { 0% { transform: scale(1.12); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pick .reel { animation: none !important; } }
+.progress { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.progress-side { display: grid; gap: 4px; justify-items: start; }
+.drum { display: grid; gap: 4px; justify-items: center; }
+.drum-label { font-size: .8rem; font-weight: 700; color: var(--muted); letter-spacing: .08em; }
+.drum-wrap { --row: 36px; position: relative; width: 64px; height: calc(var(--row) * 3); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; }
+.drum-wrap::after { content: ""; position: absolute; left: 0; right: 0; top: var(--row); height: var(--row); border-block: 1px solid var(--me); pointer-events: none; }
+.drum-view { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; padding: var(--row) 0; scrollbar-width: none; outline-offset: -2px; -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
+.drum-view::-webkit-scrollbar { display: none; }
+.drum-view > div { height: var(--row); line-height: var(--row); text-align: center; scroll-snap-align: center; color: var(--muted); cursor: pointer; user-select: none; }
+.drum-view > div.on { color: var(--text); font-weight: 700; font-size: 1.15rem; }
