@@ -58,3 +58,15 @@ footer a { color: inherit; }
 .check { display: flex; gap: 8px; align-items: center; }
 input[type="checkbox"] { padding: 0; width: 18px; height: 18px; accent-color: var(--me); }
 button:disabled { opacity: .5; cursor: not-allowed; }
+.tonight { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--me); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; }
+.tonight .row { align-items: center; flex-wrap: wrap; }
+.pick { display: flex; gap: 14px; align-items: center; }
+.pick img { width: 84px; border-radius: 6px; flex: none; }
+.pick.spinning img, .pick.spinning h2 { filter: blur(.6px); }
+.pick .reel { animation: reel .1s ease-out; }
+.pick.landed .reel { animation: land .35s ease-out; }
+.pick.spinning .overview { display: none; }
+.overview { margin: 8px 0 0; font-size: .92rem; color: var(--muted); }
+@keyframes reel { from { transform: translateY(-35%); opacity: .2; } to { transform: none; opacity: 1; } }
+@keyframes land { 0% { transform: scale(1.12); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pick .reel { animation: none !important; } }
