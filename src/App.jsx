@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
 import {
   addDoc, collection, deleteDoc, deleteField, doc, onSnapshot,
   orderBy, query, serverTimestamp, setDoc, updateDoc,
@@ -19,23 +19,46 @@ export default function App() {
   const [filter, setFilter] = useState("all");
   const [pickId, setPickId] = useState(null);
   const [spinning, setSpinning] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [loginError, setLoginError] = useState("");
+  const [toast, setToast] = useState("");
   const timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const toastTimer = useRef(0);
+  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(toastTimer.current); }, []);
+
+  const notify = (text) => {
+    clearTimeout(toastTimer.current);
+    setToast(text);
+    toastTimer.current = setTimeout(() => setToast(""), 5000);
+  };
+  // Сообщение о сбое записи; silent: для фоновых записей, о которых пользователь не просил
+  const saveFailed = (e, silent) => {
+    if (silent) return;
+    notify(e?.code === "permission-denied"
+      ? "Нет прав на запись. Проверь, что вошёл нужным аккаунтом."
+      : "Не удалось сохранить. Проверь соединение и попробуй ещё раз.");
+  };
 
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); setReady(true); }), []);
+  useEffect(() => {
+    getRedirectResult(auth).catch(() => setLoginError("Не удалось войти. Попробуй ещё раз."));
+  }, []);
 
   useEffect(() => {
     if (!user) return;
     setDenied(false);
-    const fail = () => setDenied(true);
+    setLoadError(false);
+    // «Нет доступа» только когда правила Firestore отказали; остальное (сеть, сбой сервера) показываем баннером
+    const fail = (e) => (e?.code === "permission-denied" ? setDenied(true) : setLoadError(true));
     setDoc(doc(db, "users", user.uid), { name: user.displayName || user.email }, { merge: true }).catch(fail);
     const offItems = onSnapshot(
       query(collection(db, "items"), orderBy("createdAt", "desc")),
-      (s) => setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }))), fail);
+      (s) => { setLoadError(false); setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }, fail);
     const offUsers = onSnapshot(collection(db, "users"),
       (s) => setUsers(Object.fromEntries(s.docs.map((d) => [d.id, d.data().name]))), fail);
     return () => { offItems(); offUsers(); };
-  }, [user]);
+  }, [user, attempt]);
 
   const me = user?.uid;
   const partner = Object.keys(users).find((id) => id !== me);
@@ -53,13 +76,28 @@ export default function App() {
   const bothWant = useMemo(() => items.filter((it) =>
     (it.status || "want") === "want" && it.wants?.[me] && it.wants?.[partner]), [items, me, partner]);
 
+  // Вход всплывающим окном; если браузер его не даёт (часто на телефонах), переходим на вход с переадресацией
+  const login = async () => {
+    setLoginError("");
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (e) {
+      if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") {
+        signInWithRedirect(auth, provider).catch(() => setLoginError("Не удалось войти. Попробуй ещё раз."));
+      } else if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") {
+        setLoginError("Не удалось войти. Попробуй ещё раз.");
+      }
+    }
+  };
+
   if (!ready) return <main className="shell" />;
 
   if (!user) return (
     <main className="shell center">
       <h1>Вечер кино</h1>
       <p className="muted">Список фильмов и сериалов на двоих.</p>
-      <button className="primary" onClick={() => signInWithPopup(auth, provider)}>Войти через Google</button>
+      <button className="primary" onClick={login}>Войти через Google</button>
+      {loginError && <p className="warn small" role="alert">{loginError}</p>}
     </main>
   );
 
@@ -74,8 +112,9 @@ export default function App() {
   const add = ({ wantIt = true, ...data }) => addDoc(collection(db, "items"), {
     ...data, status: "want", wants: wantIt ? { [me]: true } : {},
     addedBy: me, createdAt: serverTimestamp(),
-  });
-  const upd = (id, data) => updateDoc(doc(db, "items", id), data);
+  }).catch(saveFailed);
+  const upd = (id, data, silent) => updateDoc(doc(db, "items", id), data).catch((e) => saveFailed(e, silent));
+  const remove = (id) => deleteDoc(doc(db, "items", id)).catch(saveFailed);
   const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const closePick = () => { clearTimeout(timer.current); setSpinning(false); setPickId(null); };
   // «Слоты»: перебираем фильмы, шаг за шагом замедляясь, и останавливаемся на выбранном
@@ -107,6 +146,13 @@ export default function App() {
         <span className="muted">{user.displayName || user.email}</span>
         <button className="link" onClick={() => signOut(auth)}>Выйти</button>
       </header>
+
+      {loadError && (
+        <p className="banner" role="alert">
+          Не удалось загрузить данные.{" "}
+          <button className="link" onClick={() => setAttempt((n) => n + 1)}>Повторить</button>
+        </p>
+      )}
 
       <AddForm onAdd={add} items={items} />
 
@@ -157,8 +203,9 @@ export default function App() {
       {shown.length === 0 && <p className="muted empty">Здесь пусто. Добавь первый фильм выше.</p>}
       {shown.map((it) => (
         <Item key={it.id} it={it} me={me} partner={partner} users={users}
-          onUpdate={(d) => upd(it.id, d)} onDelete={() => deleteDoc(doc(db, "items", it.id))} />
+          onUpdate={(d, silent) => upd(it.id, d, silent)} onDelete={() => remove(it.id)} />
       ))}
+      {toast && <div className="toast" role="alert">{toast}</div>}
       <footer className="muted small">
         Данные о фильмах: <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a>.
         This product uses the TMDB API but is not endorsed or certified by TMDB.
@@ -365,7 +412,7 @@ function Progress({ it, onUpdate }) {
     tvSeasons(it.tmdbId, ctrl.signal).then((r) => {
       if (!r.length) return;
       setSeasons(r);
-      if (JSON.stringify(r) !== JSON.stringify(it.seasons)) onUpdate({ seasons: r });
+      if (JSON.stringify(r) !== JSON.stringify(it.seasons)) onUpdate({ seasons: r }, true);
     }).catch(() => {});
     return () => ctrl.abort();
   }, [it.tmdbId]);
