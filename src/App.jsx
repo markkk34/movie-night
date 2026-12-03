@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import {
   addDoc, collection, deleteDoc, deleteField, doc, onSnapshot,
@@ -17,6 +17,10 @@ export default function App() {
   const [users, setUsers] = useState({});
   const [tab, setTab] = useState("want");
   const [filter, setFilter] = useState("all");
+  const [pickId, setPickId] = useState(null);
+  const [spinning, setSpinning] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); setReady(true); }), []);
 
@@ -46,6 +50,9 @@ export default function App() {
     return true;
   }), [items, tab, filter, me, partner]);
 
+  const bothWant = useMemo(() => items.filter((it) =>
+    (it.status || "want") === "want" && it.wants?.[me] && it.wants?.[partner]), [items, me, partner]);
+
   if (!ready) return <main className="shell" />;
 
   if (!user) return (
@@ -69,6 +76,29 @@ export default function App() {
     addedBy: me, createdAt: serverTimestamp(),
   });
   const upd = (id, data) => updateDoc(doc(db, "items", id), data);
+  const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const closePick = () => { clearTimeout(timer.current); setSpinning(false); setPickId(null); };
+  // «Слоты»: перебираем фильмы, шаг за шагом замедляясь, и останавливаемся на выбранном
+  const pick = () => {
+    clearTimeout(timer.current);
+    const pool = bothWant.length > 1 ? bothWant.filter((it) => it.id !== pickId) : bothWant;
+    const final = rand(pool);
+    if (!final) return;
+    const calm = bothWant.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (calm) { setSpinning(false); setPickId(final.id); return; }
+    const steps = 22;
+    setSpinning(true);
+    let prev = pickId;
+    const tick = (i) => {
+      if (i === steps - 1) { setPickId(final.id); setSpinning(false); return; }
+      const next = rand(bothWant.filter((it) => it.id !== prev)).id;
+      prev = next;
+      setPickId(next);
+      timer.current = setTimeout(() => tick(i + 1), 60 + i * i * 0.6);
+    };
+    tick(0);
+  };
+  const picked = bothWant.find((it) => it.id === pickId);
 
   return (
     <main className="shell">
@@ -79,6 +109,39 @@ export default function App() {
       </header>
 
       <AddForm onAdd={add} items={items} />
+
+      <section className="tonight">
+        {picked ? (
+          <div className={`pick ${spinning ? "spinning" : "landed"}`}>
+            {picked.poster && <img key={picked.id} className="reel" src={posterUrl(picked.poster, "w154")} alt="" />}
+            <div className="grow">
+              <p className="muted small">{spinning ? "Крутим…" : "Сегодня смотрим"}</p>
+              <h2 key={picked.id} className="reel">{picked.title}</h2>
+              <span className="kind">{picked.type === "series" ? "сериал" : "фильм"}{picked.year ? `, ${picked.year}` : ""}</span>
+              {!spinning && (
+                <>
+                  {picked.originalTitle && picked.originalTitle !== picked.title && <p className="muted small">{picked.originalTitle}</p>}
+                  {picked.tags?.length > 0 && <div className="tags">{picked.tags.map((t) => <span key={t}>{t}</span>)}</div>}
+                  {picked.overview && <p className="overview">{picked.overview}</p>}
+                  {picked.note && <p className="note">{picked.note}</p>}
+                  <div className="row wrap">
+                    <button className="primary" onClick={() => { upd(picked.id, { status: "watching" }); closePick(); setTab("watching"); }}>Начинаем</button>
+                    {bothWant.length > 1 && <button onClick={pick}>Крутить ещё</button>}
+                    <button className="link" onClick={closePick}>Закрыть</button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="row">
+            <span className="muted">
+              {bothWant.length > 0 ? `Хотим оба: ${bothWant.length}` : "Пока нет фильмов, которые хотите оба"}
+            </span>
+            <button className="primary" disabled={bothWant.length === 0} onClick={pick}>Что смотрим сегодня?</button>
+          </div>
+        )}
+      </section>
 
       <nav className="tabs">
         {STATUSES.map(([k, label]) => (
