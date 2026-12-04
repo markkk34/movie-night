@@ -36,19 +36,25 @@ export default function Progress({ it, actions }) {
 
   return (
     <div className="progress">
-      <Drum label="S" values={sValues} value={draft.s} onChange={(s) => s !== draft.s && setDraft({ s, e: 0 })} />
-      <Drum label="E" values={eValues} value={draft.e} onChange={(e) => e !== draft.e && setDraft({ ...draft, e })} />
-      <div className="progress-side">
-        {dirty ? (
-          <>
-            <button className="primary" onClick={() => apply(draft)}>Применить</button>
-            <button className="link" onClick={() => setDraft(saved)}>Сбросить</button>
-          </>
-        ) : (
-          <button onClick={next} disabled={left === 0}>+1 серия</button>
-        )}
-        {left !== null && <span className="muted small">{left > 0 ? `Осталось серий: ${left}` : "Все серии просмотрены"}</span>}
+      <div className="progress-row">
+        <Drum label="S" values={sValues} value={draft.s} onChange={(s) => s !== draft.s && setDraft({ s, e: 0 })} />
+        <Drum label="E" values={eValues} value={draft.e} onChange={(e) => e !== draft.e && setDraft({ ...draft, e })} />
+        <div className="progress-side">
+          {dirty ? (
+            <>
+              <button className="icon primary" aria-label="Применить" title="Применить" onClick={() => apply(draft)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              </button>
+              <button className="icon" aria-label="Вернуть как было" title="Вернуть как было" onClick={() => setDraft(saved)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
+              </button>
+            </>
+          ) : (
+            <button className="icon" aria-label="+1 серия" title="+1 серия" disabled={left === 0} onClick={next}>+1</button>
+          )}
+        </div>
       </div>
+      {left !== null && <p className="muted small progress-note">{left > 0 ? `Осталось серий: ${left}` : "Все серии просмотрены"}</p>}
     </div>
   );
 }

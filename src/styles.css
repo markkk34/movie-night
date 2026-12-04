@@ -67,8 +67,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @keyframes reel { from { transform: translateY(-35%); opacity: .2; } to { transform: none; opacity: 1; } }
 @keyframes land { 0% { transform: scale(1.12); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pick .reel { animation: none !important; } }
-.progress { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
-.progress-side { display: grid; gap: 4px; justify-items: start; }
+.card .main { min-width: 0; }
+.progress { margin-top: 12px; }
+.progress-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.progress-side { display: flex; flex-direction: column; gap: 8px; }
+.progress-note { margin: 6px 0 0; }
+button.icon { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; font-weight: 700; }
+button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .drum { display: grid; gap: 4px; justify-items: center; }
 .drum-label { font-size: .8rem; font-weight: 700; color: var(--muted); letter-spacing: .08em; }
 .drum-wrap { --row: 36px; position: relative; width: 64px; height: calc(var(--row) * 3); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; }
