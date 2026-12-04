@@ -233,6 +233,7 @@ function AddForm({ onAdd, items }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState([]);
   const [failed, setFailed] = useState(false);
+  const [shownCount, setShownCount] = useState(6);
   const [draft, setDraft] = useState(null);
   const [tags, setTags] = useState("");
   const [note, setNote] = useState("");
@@ -244,7 +245,7 @@ function AddForm({ onAdd, items }) {
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       searchTmdb(text, ctrl.signal)
-        .then((r) => { setResults(r); setFailed(false); })
+        .then((r) => { setResults(r); setShownCount(6); setFailed(false); })
         .catch((e) => { if (e.name !== "AbortError") setFailed(true); });
     }, 350);
     return () => { clearTimeout(t); ctrl.abort(); };
@@ -257,11 +258,11 @@ function AddForm({ onAdd, items }) {
 
   if (!draft) return (
     <section className="add">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти фильм или сериал по названию" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Название фильма или сериала, можно с годом: Дюна 2021" />
       {failed && <p className="muted small">Поиск недоступен. Проверь ключ TMDB, а пока можно добавить вручную.</p>}
       {results.length > 0 && (
         <ul className="results">
-          {results.map((r) => {
+          {results.slice(0, shownCount).map((r) => {
             const d = findDup(items, r);
             return (
               <li key={`${r.type}${r.tmdbId}`}>
@@ -279,6 +280,9 @@ function AddForm({ onAdd, items }) {
             );
           })}
         </ul>
+      )}
+      {results.length > shownCount && (
+        <button type="button" onClick={() => setShownCount((n) => n + 6)}>Показать ещё ({results.length - shownCount})</button>
       )}
       {q.trim().length > 1 && (
         <button type="button" onClick={() => setDraft({ title: q.trim(), type: "movie" })}>Добавить вручную «{q.trim()}»</button>
