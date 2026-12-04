@@ -235,7 +235,6 @@ function AddForm({ onAdd, items }) {
   const [failed, setFailed] = useState(false);
   const [shownCount, setShownCount] = useState(6);
   const [draft, setDraft] = useState(null);
-  const [tags, setTags] = useState("");
   const [note, setNote] = useState("");
   const [wantIt, setWantIt] = useState(true);
 
@@ -251,10 +250,7 @@ function AddForm({ onAdd, items }) {
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [q, draft]);
 
-  const allTags = useMemo(() => [...new Set(items.flatMap((i) => i.tags || []))].sort(), [items]);
-  const curTags = tags.split(",").map((t) => t.trim()).filter(Boolean);
-  const toggleTag = (t) => setTags((curTags.includes(t) ? curTags.filter((x) => x !== t) : [...curTags, t]).join(", "));
-  const reset = () => { setQ(""); setDraft(null); setTags(""); setNote(""); setWantIt(true); setResults([]); };
+  const reset = () => { setQ(""); setDraft(null); setNote(""); setWantIt(true); setResults([]); };
 
   if (!draft) return (
     <section className="add">
@@ -294,7 +290,7 @@ function AddForm({ onAdd, items }) {
   const submit = (e) => {
     e.preventDefault();
     if (!draft.title.trim() || dup?.exact) return;
-    onAdd({ ...draft, title: draft.title.trim(), note: note.trim(), tags: curTags, wantIt });
+    onAdd({ ...draft, title: draft.title.trim(), note: note.trim(), wantIt });
     reset();
   };
 
@@ -324,14 +320,6 @@ function AddForm({ onAdd, items }) {
           {dup.exact ? "Этот фильм уже в списке" : "Похожая запись уже есть"}: «{dup.item.title}» ({statusLabel(dup.item)}).
           {!dup.exact && " Если это другой фильм (например, ремейк), можно добавить."}
         </p>
-      )}
-      <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Категории через запятую" />
-      {allTags.length > 0 && (
-        <div className="taglist">
-          {allTags.map((t) => (
-            <button type="button" key={t} className={curTags.includes(t) ? "on" : ""} onClick={() => toggleTag(t)}>{t}</button>
-          ))}
-        </div>
       )}
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Заметка" />
       <label className="check">

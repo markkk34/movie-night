@@ -21,7 +21,8 @@
 
 ## Модель данных (Firestore)
 - `users/{uid}`: `{ name }`
-- `items/{id}`: `title`, `originalTitle`, `type` ("movie" | "series"), `year`, `poster`, `overview`, `tmdbId`, `tags[]`, `note`, `status` ("want" | "watching" | "done"), `addedBy` (uid), `createdAt`, и карты по uid: `wants`, `expect`, `rating`.
+- `items/{id}`: `title`, `originalTitle`, `type` ("movie" | "series"), `year`, `poster`, `overview`, `tmdbId`, `note`, `status` ("want" | "watching" | "done"), `addedBy` (uid), `createdAt`, и карты по uid: `wants`, `expect`, `rating`.
+  Поле `tags[]` больше не заполняется (форму убрали); в старых записях оно показывается как есть.
   Для сериалов: `progress` (`{ s, e }`, сезон и последняя просмотренная серия, один на двоих) и `seasons` (массив: число серий в каждом сезоне, кэш из TMDB, обновляется при показе карточки).
 
 ## Правила работы
